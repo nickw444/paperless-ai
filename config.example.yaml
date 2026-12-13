@@ -4,12 +4,26 @@
 paperless:
   url: https://your-paperless-instance.com
 
+# Categorization backend: "codex" (default) or "omlx" for local inference.
+agent: codex
+
 codex:
   command: codex
   model: gpt-5
   timeout: 120
   max_content_chars: 2000
   reasoning_effort: minimal
+
+# Used when agent: omlx. Keep the API key in .env as OMLX_API_KEY.
+omlx:
+  url: http://localhost:8000
+  vision_model: Qwen3.5-9B-MLX-4bit
+  extract_model: Qwen3.5-9B-MLX-4bit
+  chat_model: Qwen3.5-9B-MLX-4bit
+  decision_model: clef-flash-4bit
+  embedding_model: Qwen3-Embedding-0.6B-8bit
+  examples: 8
+  tag_threshold: 0.5
 
 processing:
   delay_between_documents_seconds: 0

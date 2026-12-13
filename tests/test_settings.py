@@ -142,3 +142,46 @@ def test_load_settings_requires_config_file(tmp_path: Path):
             config_path=tmp_path / "missing.yaml",
             environ={"PAPERLESS_API_TOKEN": "token"},
         )
+
+
+def test_load_settings_reads_omlx_settings_and_key_from_environment(tmp_path: Path):
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(
+        """
+paperless:
+  url: http://paperless.example
+agent: omlx
+omlx:
+  url: http://omlx.example:8000
+  decision_model: null
+  examples: 4
+""",
+        encoding="utf-8",
+    )
+
+    settings = load_settings(
+        config_path=config_path,
+        environ={"PAPERLESS_API_TOKEN": "token", "OMLX_API_KEY": "omlx-key"},
+    )
+
+    assert settings.agent == "omlx"
+    assert settings.omlx.url == "http://omlx.example:8000"
+    assert settings.omlx.decision_model is None
+    assert settings.omlx.examples == 4
+    assert settings.omlx.api_key == "omlx-key"
+
+
+def test_load_settings_rejects_omlx_key_in_yaml(tmp_path: Path):
+    config_path = tmp_path / "config.yaml"
+    config_path.write_text(
+        "paperless:\n  url: http://paperless.example\nomlx:\n  api_key: secret\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(SystemExit):
+        load_settings(config_path=config_path, environ={"PAPERLESS_API_TOKEN": "token"})
+
+
+def test_agent_defaults_to_codex():
+    settings = Settings(paperless={"url": "http://paperless.example", "api_token": "token"})
+    assert settings.agent == "codex"

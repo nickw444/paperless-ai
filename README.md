@@ -1,6 +1,6 @@
 # paperless-ai
 
-Automated document categorization for Paperless-ngx using the OpenAI Codex CLI.
+Automated document categorization for Paperless-ngx using the OpenAI Codex CLI or local models served by oMLX.
 
 ## What it does
 
@@ -101,6 +101,40 @@ PAPERLESS_API_TOKEN=your-api-token
 ### CLI version requirements
 
 Codex responses are JSON-only, enforced by schema at invocation time. Requires Codex CLI with `exec --output-schema` support.
+
+### Local inference (oMLX)
+
+Set `agent: omlx` to categorize documents with models served by a local
+oMLX server (an OpenAI-compatible MLX inference server) instead of Codex, so documents never leave your
+network. The local backend runs a multi-stage pipeline for each document:
+
+1. **Content**: Paperless OCR text. Image files and documents with little or no OCR are
+   transcribed or described by a vision model from rendered page images.
+2. **Similar documents**: the most similar already-labelled documents in your archive
+   (embedding search) are shown to the models as hints about your conventions. Embeddings are
+   cached in `omlx.index_path` and only new or changed documents are re-embedded.
+3. **Facts**: a chat model extracts issuer, recipients, document kind, date and addresses.
+4. **Classification**: a chat model proposes title, date, correspondent and storage path.
+5. **Decision**: a decision model (such as Clef) picks the document type and tags from option
+   probabilities, which avoids the over-tagging small chat models are prone to.
+
+```yaml
+agent: omlx
+
+omlx:
+  url: http://your-omlx-host:8000
+  vision_model: Qwen3.5-9B-MLX-4bit
+  extract_model: Qwen3.5-9B-MLX-4bit
+  chat_model: Qwen3.5-9B-MLX-4bit
+  decision_model: clef-flash-4bit        # null: chat model also picks type and tags
+  embedding_model: Qwen3-Embedding-0.6B-8bit  # null: no similar-document examples
+  examples: 8
+  tag_threshold: 0.5
+```
+
+Put the server key in `.env` as `OMLX_API_KEY`. Local inference is slower than Codex
+(tens of seconds per document), which suits batch processing. The models used must be
+downloaded on the oMLX server and fit in its memory together.
 
 ### Metadata guidance
 
