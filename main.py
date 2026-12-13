@@ -10,8 +10,8 @@ from rich.table import Table
 
 from categorizer.engine import FAILED_TAG_NAME, PARSED_TAG_NAME, CategorizationEngine
 from config.settings import settings
-from llm.codex import CodexAgent
 from llm.debug import print_agent_debug_traces
+from llm.factory import build_agent
 from paperless.client import PaperlessClient
 
 console = Console()
@@ -127,7 +127,7 @@ def analyze(
         if doc_id and (query or custom_field_query):
             raise click.UsageError("--id cannot be used with --query or --custom-field-query")
 
-        agent = CodexAgent(debug=debug)
+        agent = build_agent(settings, PaperlessClient(), debug=debug)
         engine = CategorizationEngine(agent=agent)
         client = engine.paperless
 

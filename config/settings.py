@@ -4,7 +4,7 @@ import os
 import sys
 from collections.abc import Mapping
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from dotenv import load_dotenv
@@ -75,6 +75,86 @@ class AttachmentSettings(BaseModel):
         return [item.strip().lower() for item in v if item.strip()]
 
 
+class OmlxSettings(BaseModel):
+    """Local inference via an oMLX (OpenAI-compatible) server.
+
+    The pipeline runs up to five stages per document; each stage's model is configurable:
+    vision description (documents without usable OCR), similar-document retrieval
+    (embeddings), fact extraction, a decision model for document type and tags, and a chat
+    model for title, date, correspondent and storage path.
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    url: str = Field(default="http://localhost:8000", description="oMLX server base URL")
+    api_key: str | None = Field(default=None, description="oMLX API key (from OMLX_API_KEY)")
+    timeout: int = Field(default=900, ge=1, description="Per-request timeout in seconds")
+    max_content_chars: int = Field(default=5000, ge=500, description="Max OCR chars per prompt")
+    min_ocr_chars: int = Field(
+        default=100,
+        ge=0,
+        description="Below this many OCR characters the vision model reads the page instead",
+    )
+    vision_model: str | None = Field(
+        default="Qwen3.5-9B-MLX-4bit",
+        description="Vision model used to transcribe/describe documents without usable OCR",
+    )
+    extract_model: str = Field(
+        default="Qwen3.5-9B-MLX-4bit", description="Chat model that extracts document facts"
+    )
+    decision_model: str | None = Field(
+        default="clef-flash-4bit",
+        description="Decision model for document type and tags (null: use chat_model)",
+    )
+    chat_model: str = Field(
+        default="Qwen3.5-9B-MLX-4bit",
+        description="Chat model for title, date, correspondent and storage path",
+    )
+    embedding_model: str | None = Field(
+        default="Qwen3-Embedding-0.6B-8bit",
+        description="Embedding model for similar-document examples (null disables)",
+    )
+    date_model: str | None = Field(
+        default="Qwen3.5-9B-MLX-4bit",
+        description="Model for a dedicated document-date question (null: classifier's date)",
+    )
+    date_vision: bool = Field(
+        default=True, description="Show the date model the first page image when available"
+    )
+    examples: int = Field(default=8, ge=0, description="Similar labelled documents to show")
+    index_path: str = Field(
+        default=".paperless-ai/embeddings.json",
+        description="Local cache of document embeddings for similar-document retrieval",
+    )
+    correspondent_shortlist: int = Field(
+        default=15, ge=2, le=50, description="Correspondent candidates offered per decision"
+    )
+    tag_threshold: float = Field(default=0.5, gt=0, lt=1)
+    classify_samples: int = Field(
+        default=1,
+        ge=1,
+        le=9,
+        description="Classifier samples to majority-vote (>1 samples at classify_temperature)",
+    )
+    classify_temperature: float = Field(
+        default=0.7, ge=0, description="Sampling temperature when classify_samples > 1"
+    )
+    decide_storage_path: bool = Field(
+        default=False, description="Let the decision model choose the storage path"
+    )
+    swap_models: bool = Field(
+        default=False,
+        description="Unload each model before switching to another (for models that don't fit "
+        "in memory together; slower)",
+    )
+    thinking: bool = Field(default=False, description="Let the chat model reason first")
+    thinking_budget: int | None = Field(default=None, ge=1)
+    temperature: float | None = Field(default=None, ge=0)
+    top_p: float | None = Field(default=None, gt=0, le=1)
+    top_k: int | None = Field(default=None, ge=1)
+    presence_penalty: float | None = None
+
+
 class ProcessingSettings(BaseModel):
     """Document processing settings."""
 
@@ -97,7 +177,9 @@ class Settings(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     paperless: PaperlessSettings
+    agent: Literal["codex", "omlx"] = Field(default="codex", description="Categorization backend")
     codex: CodexSettings = Field(default_factory=CodexSettings)
+    omlx: OmlxSettings = Field(default_factory=OmlxSettings)
     attachments: AttachmentSettings = Field(default_factory=AttachmentSettings)
     metadata_guidance: MetadataGuidance = Field(default_factory=MetadataGuidance)
     processing: ProcessingSettings = Field(default_factory=ProcessingSettings)
@@ -143,6 +225,10 @@ def _reject_yaml_secret(config: Mapping[str, Any], *, path: Path) -> None:
             f"Paperless API token must not be stored in {path}; use PAPERLESS_API_TOKEN"
         )
 
+    omlx = config.get("omlx")
+    if isinstance(omlx, Mapping) and "api_key" in omlx:
+        raise ValueError(f"oMLX API key must not be stored in {path}; use OMLX_API_KEY")
+
 
 def load_settings(
     *,
@@ -171,6 +257,11 @@ def load_settings(
         if not isinstance(paperless_config, dict):
             raise ValueError("paperless must be a YAML mapping")
         paperless_config["api_token"] = environ.get("PAPERLESS_API_TOKEN")
+        omlx_config = config.setdefault("omlx", {})
+        if not isinstance(omlx_config, dict):
+            raise ValueError("omlx must be a YAML mapping")
+        if environ.get("OMLX_API_KEY"):
+            omlx_config["api_key"] = environ["OMLX_API_KEY"]
         return Settings(**config)
     except (ValidationError, ValueError) as e:
         print(f"Error loading configuration: {e}", file=sys.stderr)
@@ -182,6 +273,9 @@ def load_settings(
         print("\nRequired secret:", file=sys.stderr)
         print("  - PAPERLESS_API_TOKEN: API token from Paperless", file=sys.stderr)
         print("\nOptional YAML settings:", file=sys.stderr)
+        print('  - agent: "codex" (default) or "omlx" for local inference', file=sys.stderr)
+        print("  - omlx.url / omlx.*_model: local oMLX server and models", file=sys.stderr)
+        print("  - OMLX_API_KEY (secret): oMLX API key", file=sys.stderr)
         print("  - codex.command: Path to Codex CLI (default: codex)", file=sys.stderr)
         print("  - codex.model: Codex model to use (default: gpt-5)", file=sys.stderr)
         print("  - codex.timeout: Timeout in seconds (default: 120)", file=sys.stderr)

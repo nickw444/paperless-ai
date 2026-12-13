@@ -335,6 +335,7 @@ class CategorizationEngine:
                 available_options,
                 current_metadata,
                 attachment=attachment,
+                document_id=document.id,
             )
             self.last_agent_result = result
         finally:

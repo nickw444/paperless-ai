@@ -34,6 +34,7 @@ class StubAgent:
         available_options: AvailableOptions,
         current_metadata: CurrentMetadata,
         attachment: DocumentAttachment | None = None,
+        document_id: int | None = None,
     ) -> AgentCategorizationResult:
         del ocr_content, available_options, current_metadata, attachment
         return self._result
@@ -89,6 +90,7 @@ class CapturingAgent(StubAgent):
         available_options: AvailableOptions,
         current_metadata: CurrentMetadata,
         attachment: DocumentAttachment | None = None,
+        document_id: int | None = None,
     ) -> AgentCategorizationResult:
         del ocr_content, current_metadata, attachment
         self.available_options = available_options
@@ -280,6 +282,7 @@ def test_engine_includes_guidance_protected_tags_in_agent_options():
             available_options: AvailableOptions,
             current_metadata: CurrentMetadata,
             attachment: DocumentAttachment | None = None,
+            document_id: int | None = None,
         ):
             del ocr_content, current_metadata, attachment
             captured["options"] = available_options
@@ -348,6 +351,7 @@ def test_engine_excludes_lifecycle_tags_from_agent_options_and_current_metadata(
             available_options: AvailableOptions,
             current_metadata: CurrentMetadata,
             attachment: DocumentAttachment | None = None,
+            document_id: int | None = None,
         ):
             del ocr_content, attachment
             captured["options"] = available_options
@@ -489,6 +493,7 @@ def test_engine_forwards_current_metadata_to_agent():
             available_options: AvailableOptions,
             current_metadata: CurrentMetadata,
             attachment: DocumentAttachment | None = None,
+            document_id: int | None = None,
         ):
             del ocr_content, available_options, attachment
             captured["metadata"] = current_metadata
@@ -531,6 +536,7 @@ def test_engine_excludes_guidance_hidden_current_tags_from_agent_metadata():
             available_options: AvailableOptions,
             current_metadata: CurrentMetadata,
             attachment: DocumentAttachment | None = None,
+            document_id: int | None = None,
         ):
             del ocr_content, attachment
             captured["options"] = available_options
@@ -578,6 +584,7 @@ def test_engine_removes_deprecated_hidden_current_tags():
             available_options: AvailableOptions,
             current_metadata: CurrentMetadata,
             attachment: DocumentAttachment | None = None,
+            document_id: int | None = None,
         ):
             del ocr_content, attachment
             captured["options"] = available_options
@@ -635,6 +642,7 @@ def test_engine_excludes_guidance_hidden_current_document_type_from_agent_metada
             available_options: AvailableOptions,
             current_metadata: CurrentMetadata,
             attachment: DocumentAttachment | None = None,
+            document_id: int | None = None,
         ):
             del ocr_content, attachment
             captured["options"] = available_options
@@ -679,6 +687,7 @@ def test_engine_includes_pending_correspondents_in_agent_options():
             available_options: AvailableOptions,
             current_metadata: CurrentMetadata,
             attachment: DocumentAttachment | None = None,
+            document_id: int | None = None,
         ):
             del ocr_content, current_metadata, attachment
             captured["options"] = available_options
@@ -716,6 +725,7 @@ def test_engine_excludes_tracking_tags_from_agent_options():
             available_options: AvailableOptions,
             current_metadata: CurrentMetadata,
             attachment: DocumentAttachment | None = None,
+            document_id: int | None = None,
         ):
             del ocr_content, current_metadata, attachment
             captured["options"] = available_options
@@ -818,6 +828,7 @@ def test_engine_calls_agent_for_empty_ocr_when_attachment_exists(tmp_path):
             available_options: AvailableOptions,
             current_metadata: CurrentMetadata,
             attachment: DocumentAttachment | None = None,
+            document_id: int | None = None,
         ):
             del available_options, current_metadata
             captured["ocr_content"] = ocr_content

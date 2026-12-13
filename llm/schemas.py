@@ -178,6 +178,7 @@ class DocumentCategorizer(Protocol):
         available_options: AvailableOptions,
         current_metadata: CurrentMetadata,
         attachment: DocumentAttachment | None = None,
+        document_id: int | None = None,
     ) -> AgentCategorizationResult: ...
 
 

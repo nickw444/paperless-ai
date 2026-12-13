@@ -60,6 +60,7 @@ class CodexAgent:
         available_options: AvailableOptions,
         current_metadata: CurrentMetadata,
         attachment: DocumentAttachment | None = None,
+        document_id: int | None = None,  # noqa: ARG002 - part of the categorizer protocol
     ) -> AgentCategorizationResult:
         """Execute Codex to categorize a document."""
         prepared_content = self._prepare_content(ocr_content)
